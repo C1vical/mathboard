@@ -155,8 +155,8 @@ export function Sidebar() {
           </>}
         >
           <p>
-            This page has {confirm.count} item{confirm.count === 1 ? '' : 's'} on it. Deleting it removes the page for everyone.
-            You can bring it back with <strong>Undo</strong> in the message that appears, for about ten seconds.
+            This page has {confirm.count} item{confirm.count === 1 ? '' : 's'} on it and is deleted for everyone.
+            For a few seconds afterwards you can bring it back with <strong>Undo</strong>.
           </p>
         </Dialog>
       )}

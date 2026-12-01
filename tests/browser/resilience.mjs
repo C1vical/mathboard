@@ -190,20 +190,21 @@ await step('PDF import (2 pages → new board pages)', async () => {
   await A.keyboard.press('1');
   await A.mouse.move(X(300), Y(300)); await A.mouse.down(); await A.mouse.move(X(500), Y(380), { steps: 5 }); await A.mouse.up();
   await A.click('.topright .ibtn[aria-label="Menu"]');
-  await A.click('.menu-item:has-text("PDF…")');
-  await A.click('.segmented button:has-text("Whole notebook")');
+  await A.click('.menu-item:has-text("Export as PDF or image")');
+  await A.click('.segmented button:text-is("PDF")');
+  await A.click('.segmented button:has-text("All pages")');
   await A.click('.segmented button:has-text("Fit to content")');
   const [dl] = await Promise.all([A.waitForEvent('download'), A.click('.dialog-actions .btn.primary')]);
   const pdfPath = path.join(OUT, 'adv.pdf');
   await dl.saveAs(pdfPath);
-  await A.click('.topright .ibtn[aria-label="Menu"]');
-  const [fc] = await Promise.all([A.waitForEvent('filechooser'), A.click('.toolbar .ibtn[aria-label="Import PDF"]')]);
+  await A.click('.toolbar .ibtn[aria-label="Insert an image or PDF"]');
+  const [fc] = await Promise.all([A.waitForEvent('filechooser'), A.click('.menu-item:has-text("Pages from a PDF")')]);
   await fc.setFiles(pdfPath);
   await A.waitForSelector('.pdf-grid .pdf-page');
   await A.waitForSelector('.pdf-grid canvas');
   await A.waitForTimeout(400);
   await shot(A, '34-pdf-dialog');
-  await A.click('.segmented button:has-text("One board page each")');
+  await A.click('.segmented button:has-text("A new page for each")');
   await A.click('.dialog-actions .btn.primary');
   await A.waitForSelector('.dialog', { state: 'detached', timeout: 30000 });
   await B.waitForFunction(() => window.mathboard.nb.pages.length === 4, null, { timeout: 10000 });
@@ -214,14 +215,14 @@ await step('PDF import (2 pages → new board pages)', async () => {
 
 await step('JSON backup → restore', async () => {
   await A.click('.topright .ibtn[aria-label="Menu"]');
-  const [dl] = await Promise.all([A.waitForEvent('download'), A.click('.menu-item:has-text("Download a backup")')]);
+  const [dl] = await Promise.all([A.waitForEvent('download'), A.click('.menu-item:has-text("Save a backup file")')]);
   const jsonPath = path.join(OUT, 'adv.json');
   await dl.saveAs(jsonPath);
   await A.keyboard.press('PageUp'); await A.keyboard.press('PageUp'); await A.keyboard.press('PageUp');
   await st(A, () => window.mathboard.clearPage());
   await B.waitForFunction(() => window.mathboard.nb.pages[0].order.length === 0);
   await A.click('.topright .ibtn[aria-label="Menu"]');
-  const [fc] = await Promise.all([A.waitForEvent('filechooser'), A.click('.menu-item:has-text("Restore from a backup")')]);
+  const [fc] = await Promise.all([A.waitForEvent('filechooser'), A.click('.menu-item:has-text("Replace with a backup file")')]);
   await fc.setFiles(jsonPath);
   await A.waitForSelector('.dialog');
   await shot(A, '35-restore-json');

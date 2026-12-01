@@ -176,10 +176,11 @@ await step('pen popover', async () => {
 });
 
 await step('export PNG / PDF / JSON', async () => {
-  for (const label of ['This page as PNG', 'PDF…', 'Download a backup']) {
+  for (const label of ['Image (PNG)', 'PDF', 'Save a backup file']) {
     await A.click('.topright .ibtn[aria-label="Menu"]');
-    // PNG and PDF now open the export dialog first
-    const go = label === 'Download a backup' ? A.click(`.menu-item:has-text("${label}")`) : A.click(`.menu-item:has-text("${label}")`).then(() => A.click('.dialog-actions .btn.primary'));
+    // PNG and PDF go through the export dialog
+    const go = label === 'Save a backup file' ? A.click(`.menu-item:has-text("${label}")`)
+      : A.click('.menu-item:has-text("Export as PDF or image")').then(() => A.click(`.dialog .segmented button:text-is("${label}")`)).then(() => A.click('.dialog-actions .btn.primary'));
     const [dl] = await Promise.all([A.waitForEvent('download', { timeout: 20000 }), go]);
     const f = path.join(OUT, dl.suggestedFilename().replace(/[^\w.-]+/g, '_'));
     await dl.saveAs(f);

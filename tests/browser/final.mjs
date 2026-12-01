@@ -352,8 +352,9 @@ await step('B9 export dialog: page / notebook, Letter / A4 / fit, background', a
   });
   const run = async (choices) => {
     await A.click('.topright .ibtn[aria-label="Menu"]');
-    await A.click('.menu-item:has-text("PDF…")');
+    await A.click('.menu-item:has-text("Export as PDF or image")');
     await A.waitForSelector('.dialog .export-form');
+    await A.click('.dialog .segmented button:text-is("PDF")');
     for (const c of choices) await A.click(`.dialog .segmented button:has-text("${c}")`);
     const [dl] = await Promise.all([A.waitForEvent('download', { timeout: 30000 }), A.click('.dialog-actions .btn.primary')]);
     const f = path.join(OUT, dl.suggestedFilename().replace(/[^\w.() -]+/g, '_'));
@@ -362,7 +363,7 @@ await step('B9 export dialog: page / notebook, Letter / A4 / fit, background', a
     return { name: dl.suggestedFilename(), pdf: buf.toString('latin1'), streams: pdfStreams(buf) };
   };
   await A.click('.topright .ibtn[aria-label="Menu"]');
-  await A.click('.menu-item:has-text("PDF…")');
+  await A.click('.menu-item:has-text("Export as PDF or image")');
   await shot(A, 'B9-export-dialog');
   await A.click('.dialog-actions .btn:has-text("Cancel")');
   const letter = await run(['This page', 'Letter', 'Grid, lines or dots']);
@@ -376,13 +377,14 @@ await step('B9 export dialog: page / notebook, Letter / A4 / fit, background', a
   const curves = (ops.match(/ c\n/g) || []).length, images = (letter.pdf.match(/\/Subtype \/Image/g) || []).length;
   log('   vector curve segments', curves, 'embedded images', images);
   expect(curves >= 30 * 8 && images === 0, 'ink should be vector paths, not pictures');
-  const a4 = await run(['Whole notebook', 'A4', 'Plain white']);
+  const a4 = await run(['All pages', 'A4', 'Plain white']);
   expect(/MediaBox \[0 0 595\.2/.test(a4.pdf), 'A4 size');
-  const fit = await run(['Whole notebook', 'Fit to content']);
+  const fit = await run(['All pages', 'Fit to content']);
   log('   a4:', a4.name, ' fit:', fit.name);
   // PNG gets the background option too
   await A.click('.topright .ibtn[aria-label="Menu"]');
-  await A.click('.menu-item:has-text("This page as PNG")');
+  await A.click('.menu-item:has-text("Export as PDF or image")');
+  await A.click('.dialog .segmented button:has-text("Image (PNG)")');
   expect(!(await A.$('.dialog .segmented button:has-text("Letter")')), 'PNG has no paper choice');
   const [dl] = await Promise.all([A.waitForEvent('download'), A.click('.dialog-actions .btn.primary')]);
   expect(dl.suggestedFilename().endsWith('.png'), 'png');
@@ -455,7 +457,8 @@ async function frameTrace(p, ms) {
 /** Exports the current page as PNG through the menu and returns the image's size. */
 async function exportPngSize(p) {
   await p.click('.topright .ibtn[aria-label="Menu"]');
-  await p.click('.menu-item:has-text("This page as PNG")');
+  await p.click('.menu-item:has-text("Export as PDF or image")');
+  await p.click('.dialog .segmented button:has-text("Image (PNG)")');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.dialog-actions .btn.primary')]);
   const buf = readFileSync(await dl.path());
   return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };

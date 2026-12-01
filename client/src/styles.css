@@ -249,17 +249,27 @@ button.user-chip:hover { background: var(--hover); }
   font-size: 12px;
   white-space: nowrap;
 }
-.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
-.pill.reconnecting .dot { background: var(--warn); animation: pulse 1.2s infinite; }
-.pill.offline .dot { background: var(--danger); }
+.pill svg { flex: none; }
+.pill .dot { width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; flex: none; background: var(--warn); animation: pulse 1.2s infinite; }
+.pill.connected { color: var(--muted); }
+.pill.connected:not(.saving) svg { color: var(--ok); }
+.pill.offline svg { color: var(--danger); }
 .pill.reconnecting, .pill.offline { font-weight: 600; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
-.save-ind { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; min-width: 62px; }
-.save-ind.saving:not(.connected) { color: var(--warn); }
-.save-ind.saving { color: var(--text); }
+/* a fixed width, so the bar does not shift when the label changes */
+.status { justify-content: center; width: 118px; flex: none; }
 
-.status { display: inline-flex; align-items: center; gap: 6px; }
+.share-btn.active { filter: brightness(0.92); }
+.share-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.share-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.share-label { width: 34px; flex: none; font-size: 12px; font-weight: 600; color: var(--muted); }
+.share-value {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 6px 8px; border-radius: 8px; background: var(--panel-2); font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.share-value.code { font-size: 14px; letter-spacing: 0.04em; }
+.share-row .btn { flex: none; }
 
 /* a long row of pens (more than ten) gets narrower buttons so the bar stays on one row */
 .favs.many { gap: 0; }
@@ -270,9 +280,8 @@ button.user-chip:hover { background: var(--hover); }
 @media (max-width: 1500px) {
   /* icons only, at a fixed width: the toolbar must not reflow (and shift the board) when the
      connection drops; the words appear in a banner over the board instead */
-  .status { width: 48px; flex: none; gap: 4px; }
+  .status { width: 40px; padding: 0; }
   .pill .label { display: none; }
-  .pill { padding: 0 10px; }
   .user-chip .uname { display: none; }
   .user-chip { padding-right: 8px; gap: 4px; }
   .user-chip.here .upage { display: none; }
@@ -282,8 +291,6 @@ button.user-chip:hover { background: var(--hover); }
   .user-chip .avatar { box-shadow: 0 0 0 2px var(--panel); }
   .share-btn span { display: none; }
   .share-btn { padding: 0 11px; }
-  .save-ind .label { display: none; }
-  .save-ind { min-width: 0; }
   .board-title { max-width: 150px; }
   .toolbar { gap: 6px; }
   /* with a long row of pens every pixel counts: the name gets less room (full name in its tooltip and the tab title) */
@@ -685,6 +692,7 @@ kbd {
 .menu-item .key { margin-left: auto; color: var(--muted); font-size: 12px; }
 .menu-sep { height: 1px; margin: 4px; background: var(--border); }
 .menu-item.on { background: var(--accent-soft); color: var(--accent-strong); }
+.pop-foot { margin-top: 8px; padding: 0 6px; }
 .menu-title { padding: 4px 10px 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
 
 /* the board's name, in the top bar */
@@ -915,6 +923,10 @@ kbd {
 .join-row { display: flex; gap: 8px; }
 .join-row .field { flex: 1; min-width: 0; }
 .notice { padding: 10px 13px; border-radius: 12px; background: #fbefd9; color: #8a5a14; font-size: 13px; }
+.notice:has(.notice-action) { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.notice-action { flex: none; padding: 4px 11px; border: none; border-radius: 8px; background: rgba(0, 0, 0, 0.07); color: inherit; font-weight: 600; }
+.notice-action:hover:not(:disabled) { background: rgba(0, 0, 0, 0.13); }
+:root[data-theme='dark'] .notice-action { background: rgba(255, 255, 255, 0.1); }
 :root[data-theme='dark'] .notice { background: #3b2f1c; color: #f0c78a; }
 .notice.error { background: #f9e0d9; color: #a8402c; }
 :root[data-theme='dark'] .notice.error { background: #45251e; color: #f3a896; }
@@ -937,6 +949,10 @@ kbd {
   transition: background var(--ease);
 }
 .recent-open:hover { background: var(--hover); }
+.recent-open.static { cursor: default; }
+.recent-open.static:hover { background: var(--panel-2); }
+.recent.deleted summary { cursor: pointer; padding: 2px 0; }
+.recent.deleted .btn.small { flex: none; height: 38px; }
 .recent-open code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .recent-open > span:last-child { color: var(--muted); font-size: 12px; flex: none; }
 .recent-delete {
@@ -966,5 +982,4 @@ kbd {
 @media (max-width: 720px) {
   .main { position: relative; padding: 0 6px 6px; }
   .sidebar { position: absolute; top: 0; bottom: 6px; left: 6px; box-shadow: var(--shadow); }
-  .save-ind { display: none; }
 }

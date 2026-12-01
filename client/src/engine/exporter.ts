@@ -108,9 +108,9 @@ function renderPage(page: Page, images: Map<string, Drawable>, maxSide: number, 
 export async function exportPagePng(e: Engine, opts: Pick<ExportOptions, 'background'> = DEFAULT_EXPORT): Promise<void> {
   const page = e.page;
   const canvas = renderPage(page, await loadImages(e, [page]), 8000, opts);
-  if (!canvas) { e.toast('This page is empty — nothing to export'); return; }
+  if (!canvas) { e.toast('This page is empty, so there’s nothing to export'); return; }
   const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));
-  if (!blob) { e.toast('Could not create the PNG', 'error'); return; }
+  if (!blob) { e.toast('The image couldn’t be created', 'error'); return; }
   download(blob, `${safeName(`${notebookName(e.nb)} - ${page.title}`)}.png`);
 }
 
@@ -372,7 +372,7 @@ export async function exportNotebookJson(e: Engine): Promise<void> {
   }
   const file: BackupFile = { format: 'mathboard', version: 1, exportedAt: new Date().toISOString(), notebook: e.nb, images };
   download(new Blob([JSON.stringify(file)], { type: 'application/json' }), `${safeName(`${notebookName(e.nb)} backup ${new Date().toISOString().slice(0, 10)}`)}.json`);
-  if (missing) e.toast(`${missing} image(s) could not be read and were left out of the backup`, 'error');
+  if (missing) e.toast(`${missing} image${missing === 1 ? '' : 's'} couldn’t be read and ${missing === 1 ? 'was' : 'were'} left out of the backup`, 'error');
 }
 
 /** Restores a backup file into the current notebook (replacing its contents for everyone). */
@@ -381,10 +381,10 @@ export async function importNotebookJson(e: Engine, file: File): Promise<void> {
   try {
     data = JSON.parse(await file.text()) as BackupFile;
   } catch {
-    throw new Error('That file is not valid JSON');
+    throw new Error('That file isn’t a MathBoard backup');
   }
   if (!data || data.format !== 'mathboard' || !data.notebook || !Array.isArray(data.notebook.pages) || !data.notebook.pages.length) {
-    throw new Error('That file is not a MathBoard backup');
+    throw new Error('That file isn’t a MathBoard backup');
   }
   const blobs = new Map<string, Blob>();
   for (const [src, url] of Object.entries(data.images ?? {})) {

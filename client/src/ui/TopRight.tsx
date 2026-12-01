@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Check, CloudOff, FileDown, FileJson, ImageDown, Keyboard, LoaderCircle, LogOut, Menu, Moon, RotateCcw, Settings, Share2, Sun, Trash2,
+  Check, CloudOff, Download, FileDown, FileUp, Hash, Keyboard, Link2, LoaderCircle, LogOut, Menu, Moon, Settings, Share2, Sun, Trash2,
 } from 'lucide-react';
 import { DEFAULT_TITLE, type Background } from '../../../shared/types';
 import { exportNotebookJson } from '../engine/exporter';
-import { keyLabel, type ExportKind } from '../engine/store';
+import { keyLabel } from '../engine/store';
 import { IconBtn, Popover, Section, useEngine, useUI } from './common';
 import { copyText, initials, pickFiles } from './util';
 
@@ -35,7 +35,7 @@ function BoardTitle() {
     <>
       <button
         type="button" ref={btn} className={`board-title ${named ? '' : 'unnamed'}`} disabled={!ready} aria-label="Board name"
-        data-tip={named ? `${title} — click to rename` : 'Name this board'}
+        data-tip={named ? `${title} (click to rename)` : 'Name this board'}
         onClick={() => { setText(named ? title : ''); setOpen(!open); }}
       >
         <span>{named ? title : 'Untitled'}</span>
@@ -53,8 +53,7 @@ function BoardTitle() {
               }}
             />
           </Section>
-          <p className="hint">Everyone on the board sees the name. It is also used for the browser tab, the recent boards list and export file names.</p>
-          <p className="hint">Board code: <code>{engine.opts.notebookId}</code></p>
+          <p className="hint">Everyone on the board sees this name. It’s also used for the browser tab, your recent boards and exported files.</p>
         </Popover>
       )}
     </>
@@ -86,12 +85,12 @@ function Presence() {
         );
         // in a narrow window the page number only shows for people who are somewhere else
         const here = u.pageId === myPage ? 'here' : '';
-        if (mine) return <span key={u.sid} className={`user-chip me ${here}`} data-tip={`You — ${u.name}, on ${where}`}>{body}</span>;
+        if (mine) return <span key={u.sid} className={`user-chip me ${here}`} data-tip={`You (${u.name}), on ${where}`}>{body}</span>;
         const on = following === u.sid;
         return (
           <button
             key={u.sid} type="button" className={`user-chip ${here} ${on ? 'following' : ''}`} aria-pressed={on}
-            data-tip={on ? `Following ${u.name} — click to stop` : `${u.name} is on ${where} — click to follow`}
+            data-tip={on ? `Following ${u.name}. Click to stop.` : `${u.name} is on ${where}. Click to follow.`}
             onClick={() => engine.follow(on ? null : u.sid)}
           >
             {body}
@@ -103,24 +102,63 @@ function Presence() {
   );
 }
 
+/** One indicator for the connection and saving: Saved / Saving… / Reconnecting… / Offline. */
 function Status() {
   const conn = useUI((s) => s.conn);
   const saving = useUI((s) => s.saving);
-  const label = conn === 'connected' ? 'Connected' : conn === 'reconnecting' ? 'Reconnecting…' : 'Offline';
-  const tip = conn === 'connected' ? 'Connected — changes sync live'
-    : conn === 'reconnecting' ? 'Connection lost — reconnecting. You can keep writing; it will sync.'
-      : 'Offline — you can keep writing; it will sync when the connection returns.';
-  const saveTip = !saving ? 'Everything is saved'
-    : conn === 'connected' ? 'Saving…' : 'Your changes are kept on this device and will be sent when the connection returns';
+  const kept = 'Keep working: your changes are kept on this device and sync when the connection is back.';
+  const [icon, label, tip] = conn === 'connected'
+    ? saving
+      ? [<LoaderCircle key="i" size={15} className="spin" />, 'Saving…', 'Saving your changes…']
+      : [<Check key="i" size={15} />, 'Saved', 'Connected. All changes are saved.']
+    : conn === 'reconnecting'
+      ? [<span key="i" className="dot" />, 'Reconnecting…', `Connection lost, reconnecting. ${kept}`]
+      : [<CloudOff key="i" size={15} />, 'Offline', `You’re offline. ${kept}`];
   return (
-    <span className="status">
-      <span className={`pill ${conn}`} data-tip={tip} role="status" aria-label={label}><span className="dot" /><span className="label">{label}</span></span>
-      <span className={`save-ind ${saving ? 'saving' : ''} ${conn}`} role="status" data-tip={saveTip} aria-label={saveTip}>
-        {saving
-          ? (conn === 'connected' ? <><LoaderCircle size={14} className="spin" /><span className="label">Saving…</span></> : <><CloudOff size={14} /><span className="label">Not saved yet</span></>)
-          : <><Check size={14} /><span className="label">Saved</span></>}
-      </span>
+    <span className={`status pill ${conn} ${saving ? 'saving' : ''}`} role="status" aria-label={label} data-tip={tip}>
+      {icon}<span className="label">{label}</span>
     </span>
+  );
+}
+
+/** Share: copy the board's link or just its code. */
+function ShareButton() {
+  const engine = useEngine();
+  const popover = useUI((s) => s.popover);
+  const btn = useRef<HTMLButtonElement | null>(null);
+  const id = engine.opts.notebookId;
+  const url = `${location.origin}/b/${id}`;
+  const copy = async (text: string, what: 'Link' | 'Board code') => {
+    engine.ui.set({ popover: null });
+    if (await copyText(text)) engine.toast(`${what} copied`);
+    else window.prompt(`Copy this ${what.toLowerCase()}:`, text);
+  };
+  return (
+    <>
+      <button
+        type="button" ref={btn} className={`btn small primary share-btn ${popover === 'share' ? 'active' : ''}`} data-tip="Share this board" aria-label="Share"
+        onClick={() => engine.ui.set({ popover: popover === 'share' ? null : 'share' })}
+      >
+        <Share2 size={15} /><span>Share</span>
+      </button>
+      {popover === 'share' && (
+        <Popover anchor={btn.current} onClose={() => engine.ui.set({ popover: null })} width={320} align="right">
+          <div className="share-rows">
+            <div className="share-row">
+              <span className="share-label">Link</span>
+              <code className="share-value" title={url}>{url}</code>
+              <button type="button" className="btn small" onClick={() => void copy(url, 'Link')}><Link2 size={15} /> Copy link</button>
+            </div>
+            <div className="share-row">
+              <span className="share-label">Code</span>
+              <code className="share-value code">{id}</code>
+              <button type="button" className="btn small" onClick={() => void copy(id, 'Board code')}><Hash size={15} /> Copy code</button>
+            </div>
+          </div>
+          <p className="hint">Anyone with the link or the code can open and edit this board. To use the code, enter it on the start page under “Join”.</p>
+        </Popover>
+      )}
+    </>
   );
 }
 
@@ -135,29 +173,20 @@ export function TopRight({ onExit }: { onExit: () => void }) {
   const close = () => engine.ui.set({ popover: null });
   const run = (fn: () => void | Promise<void>) => () => {
     close();
-    void Promise.resolve().then(fn).catch((err: unknown) => engine.toast(`That did not work: ${(err as Error).message}`, 'error'));
-  };
-
-  const share = async () => {
-    const url = `${location.origin}/b/${engine.opts.notebookId}`;
-    if (await copyText(url)) engine.toast('Link copied — send it to your co-teacher');
-    else window.prompt('Copy this link:', url);
+    void Promise.resolve().then(fn).catch((err: unknown) => engine.toast(`Something went wrong: ${(err as Error).message}`, 'error'));
   };
   const chooseBackup = async () => {
     const [file] = await pickFiles('application/json,.json');
     if (file) engine.ui.set({ pendingFile: file, dialog: 'importJson' });
   };
-  const openExport = (exportKind: ExportKind) => engine.ui.set({ dialog: 'export', exportKind });
 
   return (
     <div className="topright">
       <BoardTitle />
       <Presence />
       <Status />
-      <button type="button" className="btn small primary share-btn" data-tip="Copy the link to this board" aria-label="Share" onClick={() => void share()}>
-        <Share2 size={15} /><span>Share</span>
-      </button>
-      <IconBtn tip="Leave board (back to the start page)" onClick={run(onExit)}><LogOut size={19} /></IconBtn>
+      <ShareButton />
+      <IconBtn tip="Leave board" onClick={run(onExit)}><LogOut size={19} /></IconBtn>
       <IconBtn tip="Delete board…" className="danger" onClick={run(() => engine.ui.set({ dialog: 'deleteBoard' }))}><Trash2 size={19} /></IconBtn>
       <IconBtn tip="Menu" active={popover === 'menu'} btnRef={(el) => { menuBtn.current = el; }} onClick={() => engine.ui.set({ popover: popover === 'menu' ? null : 'menu' })}>
         <Menu size={20} />
@@ -175,19 +204,14 @@ export function TopRight({ onExit }: { onExit: () => void }) {
             </div>
           </Section>
           <div className="menu">
-            <div className="menu-title">View</div>
+            <div className="menu-sep" />
+            <button type="button" className="menu-item" onClick={run(() => engine.ui.set({ dialog: 'export' }))}><FileDown size={17} />Export as PDF or image…</button>
+            <button type="button" className="menu-item" onClick={run(() => exportNotebookJson(engine))}><Download size={17} />Save a backup file</button>
+            <button type="button" className="menu-item" onClick={run(chooseBackup)}><FileUp size={17} />Replace with a backup file…</button>
+            <div className="menu-sep" />
             <button type="button" className="menu-item" onClick={run(() => engine.setSettings({ dark: !settings.dark }))}>
               {settings.dark ? <Sun size={17} /> : <Moon size={17} />}{settings.dark ? 'Light mode' : 'Dark mode'}
             </button>
-            <div className="menu-sep" />
-            <div className="menu-title">Export</div>
-            <button type="button" className="menu-item" onClick={run(() => openExport('pdf'))}><FileDown size={17} />PDF…</button>
-            <button type="button" className="menu-item" onClick={run(() => openExport('png'))}><ImageDown size={17} />This page as PNG…</button>
-            <div className="menu-sep" />
-            <div className="menu-title">Backup</div>
-            <button type="button" className="menu-item" onClick={run(() => exportNotebookJson(engine))}><FileJson size={17} />Download a backup (.json)</button>
-            <button type="button" className="menu-item" onClick={run(chooseBackup)}><RotateCcw size={17} />Restore from a backup…</button>
-            <div className="menu-sep" />
             <button type="button" className="menu-item" onClick={run(() => engine.ui.set({ dialog: 'settings' }))}><Settings size={17} />Settings</button>
             <button type="button" className="menu-item" onClick={run(() => engine.ui.set({ dialog: 'shortcuts' }))}>
               <Keyboard size={17} />Keyboard shortcuts <span className="key">{settings.keys.help && keyLabel(settings.keys.help)}</span>

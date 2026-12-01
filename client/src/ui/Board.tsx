@@ -105,7 +105,7 @@ function TitleSync({ notebookId }: { notebookId: string }) {
   useEffect(() => {
     if (!ready) return;
     if (conn !== 'connected') lost.current = true;
-    else if (lost.current) { lost.current = false; engine.toast('Connected again — everything is synced'); }
+    else if (lost.current) { lost.current = false; engine.toast('Back online. Everything is synced.'); }
   }, [conn, ready, engine]);
   return null;
 }
@@ -133,7 +133,7 @@ function DeletedWatch({ notebookId, onDeleted }: { notebookId: string; onDeleted
   useEffect(() => {
     if (!deleted) return;
     const name = title && title !== DEFAULT_TITLE ? `“${title}”` : `Board ${notebookId}`;
-    onDeleted(deleted.refused ? `Board ${notebookId} was deleted, so it can no longer be opened.`
+    onDeleted(deleted.refused ? `Board ${notebookId} was deleted. You can restore it from “Recently deleted” below.`
       : deleted.mine ? `${name} was deleted.`
         : deleted.by ? `${name} was deleted by ${deleted.by}.` : `${name} was deleted.`);
   }, [deleted, title, notebookId, onDeleted]);
@@ -180,11 +180,11 @@ function Overlays({ onExit, onBadPasscode }: { onExit: () => void; onBadPasscode
   if (fatal) {
     return (
       <div className="center-note">
-        <strong style={{ color: 'var(--text)', fontSize: 16 }}>This board could not be opened</strong>
+        <strong style={{ color: 'var(--text)', fontSize: 16 }}>Can’t open this board</strong>
         <span>
-          {fatal === 'passcode' ? 'The passcode was not accepted.'
-            : fatal === 'rate' ? 'Too many wrong passcodes were tried from this network. Wait a few minutes and try again.'
-              : 'The server refused the connection. Check the link and try again.'}
+          {fatal === 'passcode' ? 'The passcode wasn’t accepted.'
+            : fatal === 'rate' ? 'Too many wrong passcodes from this network. Try again in a few minutes.'
+              : 'The server turned the connection down. Check the link and try again.'}
         </span>
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" className="btn primary" onClick={() => location.reload()}>Try again</button>
@@ -276,7 +276,7 @@ function ZoomControls() {
       <IconBtn tip={`Zoom out (${MOD}+−)`} onClick={() => engine.zoomStep(-1)}><Minus size={18} /></IconBtn>
       <button type="button" className="pct" data-tip={`Reset to 100% (${MOD}+0)`} aria-label="Reset zoom" onClick={() => engine.resetZoom()}>{Math.round(zoom * 100)}%</button>
       <IconBtn tip={`Zoom in (${MOD}++)`} onClick={() => engine.zoomStep(1)}><Plus size={18} /></IconBtn>
-      <IconBtn tip="Fit to content" onClick={() => engine.fitContent()}><Scan size={18} /></IconBtn>
+      <IconBtn tip="Fit everything on the page" onClick={() => engine.fitContent()}><Scan size={18} /></IconBtn>
       {!focus && <IconBtn tip={`Focus mode${focusKey ? ` (${keyLabel(focusKey)})` : ''}`} onClick={() => engine.ui.set({ focus: true, popover: null })}><Maximize2 size={17} /></IconBtn>}
     </div>
   );
@@ -314,7 +314,7 @@ function ConnBanner() {
   if (!show || conn === 'connected') return null;
   return (
     <div className={`banner conn ${conn}`} role="status">
-      {conn === 'offline' ? 'Offline' : 'Reconnecting…'} — keep writing, it will sync when the connection returns
+      {conn === 'offline' ? 'You’re offline.' : 'Reconnecting…'} Keep writing; your changes sync when the connection is back.
     </div>
   );
 }

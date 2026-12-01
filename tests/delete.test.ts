@@ -39,6 +39,9 @@ const deleteHttp = (port: number, id: string, opts: { passcode?: string; by?: st
     body: JSON.stringify({ by: opts.by ?? '' }),
   });
 
+const restoreHttp = (port: number, id: string, passcode?: string) =>
+  fetch(`http://localhost:${port}/api/boards/${id}/restore`, { method: 'POST', headers: passcode ? { 'x-passcode': passcode } : {} });
+
 describe('delete board', () => {
   it('from inside the board: everyone else is sent away, files move to deleted/, the id is refused from then on', async () => {
     const app = await start();
@@ -156,6 +159,60 @@ describe('delete board', () => {
     expect(await app.store.purgeDeleted(Date.now() + DELETED_KEEP_MS + 60000)).toEqual(['del4']);
     expect(readdirSync(kept)).toEqual(['deleted.json']);
     expect((await join(a, 'del4', 'Ann')).error).toBe('deleted');
+    a.close();
+    await app.close();
+  });
+
+  it('restores a deleted board: files go back, it opens again with its ink, images and name', async () => {
+    const app = await start({ passcode: 'pw' });
+    const dir = app.store.dataDir;
+    const a = await client(app.port, 'pw');
+    const ja = await join(a, 'res1', 'Ann', { passcode: 'pw' });
+    const saved = once(a, 'saved');
+    a.emit('ops', { ops: [addOp(ja.notebook!.pages[0].id, mkStroke('s1', [0, 0, 0.5, 10, 10, 0.5]))] });
+    a.emit('pageop', { op: { opId: 'nt', kind: 'notebookTitle', title: 'Geometry' } });
+    await saved;
+    const up = await fetch(`http://localhost:${app.port}/api/upload/res1`, { method: 'POST', headers: { 'content-type': 'image/png', 'x-passcode': 'pw' }, body: PNG });
+    const { url } = (await up.json()) as { url: string };
+    expect(await call(a, 'deleteBoard')).toEqual({ ok: true });
+
+    expect((await restoreHttp(app.port, 'res1')).status).toBe(401);
+    expect((await restoreHttp(app.port, 'bad.id', 'pw')).status).toBe(400);
+    expect((await restoreHttp(app.port, 'neverused', 'pw')).status).toBe(404);
+    const res = await restoreHttp(app.port, 'res1', 'pw');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, title: 'Geometry' });
+    expect(existsSync(path.join(dir, 'deleted', 'res1'))).toBe(false);
+    expect(app.store.isDeleted('res1')).toBe(false);
+    expect((await restoreHttp(app.port, 'res1', 'pw')).status).toBe(404); // already back
+
+    const back = await join(a, 'res1', 'Ann', { passcode: 'pw' });
+    expect(back.ok).toBe(true);
+    expect(back.notebook!.title).toBe('Geometry');
+    expect(back.notebook!.pages[0].objects.s1).toBeTruthy();
+    expect((await fetch(`http://localhost:${app.port}${url}`)).status).toBe(200);
+    a.close();
+    await app.close();
+
+    // still there after a restart
+    const again = await createApp({ port: 0, dataDir: dir, quiet: true, sweepUploads: false, passcode: 'pw' });
+    const c = await client(again.port, 'pw');
+    expect((await join(c, 'res1', 'Cat', { passcode: 'pw' })).ok).toBe(true);
+    c.close();
+    await again.close();
+  });
+
+  it('cannot restore a board whose files were removed after 30 days', async () => {
+    const app = await start();
+    const a = await client(app.port);
+    const ja = await join(a, 'res2', 'Ann');
+    const saved = once(a, 'saved');
+    a.emit('ops', { ops: [addOp(ja.notebook!.pages[0].id, mkStroke('x', [0, 0, 0.5]))] });
+    await saved;
+    await call(a, 'deleteBoard');
+    await app.store.purgeDeleted(Date.now() + DELETED_KEEP_MS + 60000);
+    expect((await restoreHttp(app.port, 'res2')).status).toBe(410);
+    expect((await join(a, 'res2', 'Ann')).error).toBe('deleted');
     a.close();
     await app.close();
   });

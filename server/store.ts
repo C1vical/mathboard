@@ -102,6 +102,8 @@ export class Store {
   private usage = new Map<string, Promise<number>>();
   /** ids of deleted boards: they can never be opened, saved to or uploaded to again */
   private deleted = new Set<string>();
+  /** deletes and restores in progress, so the two never move the same files at once */
+  private moving = new Map<string, Promise<unknown>>();
   private closed = false;
   onSaved: (id: string, t: number) => void = () => {};
 
@@ -455,6 +457,18 @@ export class Store {
   async deleteNotebook(id: string, by: string): Promise<void> {
     if (this.deleted.has(id)) return;
     this.deleted.add(id);
+    await this.exclusive(id, () => this.moveToDeleted(id, by));
+  }
+
+  /** Runs `fn` once any other delete or restore of the same board has finished. */
+  private async exclusive<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    const before = this.moving.get(id);
+    const run = (async () => { await before?.catch(() => {}); return fn(); })();
+    this.moving.set(id, run);
+    try { return await run; } finally { if (this.moving.get(id) === run) this.moving.delete(id); }
+  }
+
+  private async moveToDeleted(id: string, by: string): Promise<void> {
     const t = this.evictTimers.get(id);
     if (t) { clearTimeout(t); this.evictTimers.delete(id); }
     let title = '';
@@ -495,6 +509,41 @@ export class Store {
       }
     }
     this.log(`${id}${title && title !== DEFAULT_TITLE ? ` ("${title}")` : ''} was deleted by ${by || 'someone'}; its files are in deleted/${id}/`);
+  }
+
+  /**
+   * Brings a deleted board back: its files move from `deleted/<id>/` to where they were and the id
+   * can be opened again. `missing`: the board is not deleted (it was never deleted, or someone
+   * restored it already). `gone`: its files were removed after 30 days.
+   */
+  async restoreNotebook(id: string): Promise<{ title: string } | 'missing' | 'gone'> {
+    if (!this.deleted.has(id)) return 'missing';
+    return this.exclusive(id, async () => {
+      if (!this.deleted.has(id)) return 'missing' as const; // restored while this one waited
+      const dir = path.join(this.deletedDir, id);
+      let title = '';
+      try { title = String((JSON.parse(await fs.readFile(path.join(dir, 'deleted.json'), 'utf8')) as { title?: unknown }).title ?? ''); } catch { /* no name known */ }
+      const names = (await fs.readdir(dir).catch(() => [] as string[])).filter((n) => n !== 'deleted.json');
+      // an earlier restore may have moved everything and then failed to remove the marker
+      const there = await fs.stat(this.file(id)).then(() => true, () => false);
+      if (!names.length && !there) return 'gone' as const;
+      for (const n of names) {
+        const to = n === 'uploads' ? path.join(this.uploadsDir, id) : path.join(this.dataDir, n);
+        try {
+          await fs.rename(path.join(dir, n), to);
+        } catch {
+          await new Promise((r) => setTimeout(r, 100)); // Windows: a file may be briefly open
+          await fs.rename(path.join(dir, n), to);
+        }
+      }
+      // the marker goes last: until it is gone the board stays deleted, even after a restart
+      await fs.rm(path.join(dir, 'deleted.json'), { force: true });
+      await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+      this.deleted.delete(id);
+      this.usage.delete(id);
+      this.log(`${id}${title && title !== DEFAULT_TITLE ? ` ("${title}")` : ''} was restored`);
+      return { title: title === DEFAULT_TITLE ? '' : title };
+    });
   }
 
   /**

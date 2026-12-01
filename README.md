@@ -11,8 +11,9 @@ board from different computers or iPads and see each other's ink as it is drawn.
   fills. Hand-drawn shapes can be tidied up automatically, and holding the pen still at the end of a
   stroke straightens it.
 - **Live together:** strokes, cursors and the laser pointer appear for everyone at once. Click a
-  person's chip to follow their view.
-- **Pages:** unlimited canvas per page, page thumbnails, grid / graph / lined / dotted paper.
+  person's chip to follow their view. Share a board by its link or its short code.
+- **Boards and pages:** name a board when you create it, unlimited canvas per page, page thumbnails,
+  grid / graph / lined / dotted paper. Deleted boards can be restored from the start page for 30 days.
 - **Material:** paste or drop screenshots, insert images, import PDF pages (locked so you can write
   on top), crop images, add text.
 - **Selecting:** lasso or box select, move, resize, rotate, recolour, duplicate, copy and paste
@@ -86,8 +87,9 @@ each time the tunnel restarts.
   newest five per board).
 - A damaged file still opens. Only the broken objects are left out, and the original is kept as
   `<file>.corrupt-<date>`.
-- Deleted boards are moved to `DATA_DIR/deleted/<code>/` and erased after 30 days. To bring one back
-  within that time, stop the server and move its files back into `DATA_DIR`.
+- Deleted boards are moved to `DATA_DIR/deleted/<code>/` and erased after 30 days. Until then they
+  can be restored from “Recently deleted” on the start page of any device that had the board open,
+  or by moving the files back into `DATA_DIR` while the server is stopped.
 
 ## Project layout
 

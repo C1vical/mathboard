@@ -21,7 +21,7 @@ export interface AppLimits {
   uploadsPerMinute?: number;
   /** total bytes of uploads a single notebook may hold */
   uploadQuotaBytes?: number;
-  /** boards one address may delete per 10 minutes */
+  /** boards one address may delete or restore per 10 minutes */
   deletes?: number;
 }
 
@@ -84,7 +84,7 @@ export async function createApp(opts: AppOptions = {}): Promise<RunningApp> {
   const fails = new RateLimiter(opts.limits?.passcodeFails ?? 10, opts.limits?.passcodeWindowMs ?? 5 * 60 * 1000);
   const uploads = new RateLimiter(opts.limits?.uploadsPerMinute ?? 120, 60 * 1000);
   const deletes = new RateLimiter(opts.limits?.deletes ?? 30, 10 * 60 * 1000);
-  const TOO_MANY_DELETES = 'Too many boards were deleted from this network just now. Wait a few minutes and try again.';
+  const TOO_MANY_DELETES = 'Too many boards were deleted or restored from this network just now. Try again in a few minutes.';
 
   const passOk = (given: unknown): boolean => {
     if (!passcode) return true;
@@ -97,8 +97,8 @@ export async function createApp(opts: AppOptions = {}): Promise<RunningApp> {
     res.setHeader('Retry-After', String(limiter.retryAfter(ip)));
     res.status(429).json({ ok: false, error });
   };
-  const TOO_MANY_TRIES = 'Too many wrong passcodes from this network. Wait a few minutes and try again.';
-  const quotaMessage = `This board has reached its image storage limit (${Math.round(quota / 1024 / 1024)} MB). Remove images you no longer need (the space is freed a day later) or start a new board.`;
+  const TOO_MANY_TRIES = 'Too many wrong passcodes from this network. Try again in a few minutes.';
+  const quotaMessage = `This board has reached its image storage limit (${Math.round(quota / 1024 / 1024)} MB). Delete images you no longer need (the space frees up a day later) or start a new board.`;
 
   // ---------- HTTP ----------
   const app = express();
@@ -120,14 +120,14 @@ export async function createApp(opts: AppOptions = {}): Promise<RunningApp> {
   const uploadGate = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const nbId = req.params.notebookId;
-      if (!ID_RE.test(nbId)) return void res.status(400).json({ error: 'Invalid notebook id' });
+      if (!ID_RE.test(nbId)) return void res.status(400).json({ error: 'Invalid board code' });
       if (store.isDeleted(nbId)) return void res.status(410).json({ error: 'This board was deleted' });
       const ip = ipOf(req);
       if (passcode) {
         if (fails.blocked(ip)) return void tooMany(res, fails, ip, TOO_MANY_TRIES);
         if (!passOk(req.header('x-passcode'))) { fails.hit(ip); return void res.status(401).json({ error: 'Wrong passcode' }); }
       }
-      if (!uploads.hit(ip)) return void tooMany(res, uploads, ip, 'Too many images at once. Wait a moment and try again.');
+      if (!uploads.hit(ip)) return void tooMany(res, uploads, ip, 'Too many images at once. Try again in a moment.');
       const mime = (req.header('content-type') || '').split(';')[0].trim().toLowerCase();
       if (!IMAGE_TYPES.has(mime)) return void res.status(415).json({ error: 'Only PNG, JPEG, GIF or WebP images are allowed' });
       const declared = Number(req.header('content-length')) || 0;
@@ -179,6 +179,27 @@ export async function createApp(opts: AppOptions = {}): Promise<RunningApp> {
     } catch (err) {
       console.error('[delete]', (err as Error).message);
       res.status(500).json({ ok: false, error: 'The board could not be deleted' });
+    }
+  });
+
+  // bringing back a deleted board from the start page (within 30 days)
+  app.post('/api/boards/:id/restore', async (req, res) => {
+    try {
+      const id = req.params.id;
+      if (!ID_RE.test(id)) return void res.status(400).json({ ok: false, error: 'Invalid board code' });
+      const ip = ipOf(req);
+      if (passcode) {
+        if (fails.blocked(ip)) return void tooMany(res, fails, ip, TOO_MANY_TRIES);
+        if (!passOk(req.header('x-passcode'))) { fails.hit(ip); return void res.status(401).json({ ok: false, error: 'Wrong passcode' }); }
+      }
+      if (!deletes.hit(ip)) return void tooMany(res, deletes, ip, TOO_MANY_DELETES);
+      const r = await store.restoreNotebook(id);
+      if (r === 'missing') return void res.status(404).json({ ok: false, error: 'That board is not deleted' });
+      if (r === 'gone') return void res.status(410).json({ ok: false, error: 'This board was deleted more than 30 days ago, so it can no longer be restored' });
+      res.json({ ok: true, title: r.title });
+    } catch (err) {
+      console.error('[restore]', (err as Error).message);
+      res.status(500).json({ ok: false, error: 'The board could not be restored. Try again.' });
     }
   });
 

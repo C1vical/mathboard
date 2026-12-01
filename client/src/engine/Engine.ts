@@ -919,7 +919,7 @@ export class Engine {
     try {
       await this.uploadNotebook(cached, async (src) => this.images.blob(src));
     } catch (err) {
-      this.toast(`Restore failed: ${(err as Error).message}`, 'error');
+      this.toast(`Restoring didn’t work: ${(err as Error).message}`, 'error');
     }
   }
 
@@ -968,13 +968,13 @@ export class Engine {
       }
     }
     const ok = await this.sync.restore(copy);
-    if (!ok) throw new Error('the server did not accept the notebook');
+    if (!ok) throw new Error('the server didn’t accept the board');
   }
 
   /** Deletes the board for everyone (the server keeps its files for 30 days). */
   async deleteBoard(): Promise<void> {
     const r = await this.sync.deleteBoard();
-    if (!r.ok) throw new Error(r.error && r.error.includes(' ') ? r.error : 'The server could not delete the board. Try again.');
+    if (!r.ok) throw new Error(r.error && r.error.includes(' ') ? r.error : 'The board couldn’t be deleted. Try again.');
     this.onDeleted({ by: this.me.name, mine: true, refused: false });
   }
 
@@ -1069,7 +1069,7 @@ export class Engine {
     if (sid) {
       const u = this.ui.get().users.find((x) => x.sid === sid);
       if (u?.pageId && u.pageId !== this.pageId && findPage(this.nb, u.pageId)) this.gotoPage(u.pageId, true);
-      this.toast(`Following ${u?.name ?? 'collaborator'} — pan, draw or click to stop`);
+      this.toast(`Following ${u?.name ?? 'someone'}. Pan or draw to stop.`);
     }
   }
   stopFollow() { if (this.ui.get().following) this.ui.set({ following: null }); }
@@ -1155,7 +1155,7 @@ export class Engine {
     const text = JSON.stringify({ v: 1, token, board: this.nb.id, objs: copy });
     if (text.length <= CLIP_MAX_CHARS) return CLIP_PREFIX + text;
     // too large for the system clipboard: it still pastes inside this tab
-    this.toast('That selection is too large to paste into another window, but it can be pasted here');
+    this.toast('Copied. It’s too big to paste into another board, but you can paste it here.');
     return CLIP_PREFIX + JSON.stringify({ v: 1, token, board: this.nb.id, objs: [] });
   }
 
@@ -1170,7 +1170,7 @@ export class Engine {
     if (token && this.clipboard?.token === token) { this.pasteClipboard(); return; }
     const { parseClipboard } = await import('../../../shared/schema');
     const payload = parseClipboard(text);
-    if (!payload) { this.toast('That copied selection could not be read here (it may be too large, or from a different version)', 'error'); return; }
+    if (!payload) { this.toast('Can’t paste that here. It may be too big or from a different version of MathBoard.', 'error'); return; }
     const mine = `/uploads/${this.nb.id}/`;
     const moved = new Map<string, string | null>();
     const objs: BoardObject[] = [];
@@ -1189,7 +1189,7 @@ export class Engine {
       if (url) objs.push({ ...o, src: url }); else lost++;
     }
     if (this.destroyed) return;
-    if (lost) this.toast(`${lost} image${lost === 1 ? '' : 's'} could not be copied into this board`, 'error');
+    if (lost) this.toast(`${lost} image${lost === 1 ? '' : 's'} couldn’t be copied into this board`, 'error');
     if (!objs.length) return;
     this.clipboard = { token: payload.token, objs, pastes: 0 };
     this.pasteClipboard();
@@ -1421,7 +1421,7 @@ export class Engine {
   async insertImages(files: Blob[], opts: { at?: { x: number; y: number } | null } = {}): Promise<void> {
     const list = files.slice(0, 20);
     if (!list.length) return;
-    if (files.length > list.length) this.toast(`Only the first ${list.length} images were added`);
+    if (files.length > list.length) this.toast(`Only the first ${list.length} images were added.`);
     const pageId = this.pageId;
     const view = this.viewRect();
     const prepared: PreparedImage[] = [];
@@ -1429,7 +1429,7 @@ export class Engine {
     for (const f of list) {
       try { prepared.push(await prepareImage(f)); } catch { failed++; }
     }
-    if (failed) this.toast(failed === list.length ? 'Could not read that image' : `${failed} file${failed === 1 ? '' : 's'} could not be read as images`, 'error');
+    if (failed) this.toast(failed === list.length ? 'That image couldn’t be read' : `${failed} file${failed === 1 ? '' : 's'} couldn’t be read as images`, 'error');
     if (!prepared.length || this.destroyed) return;
     const rects = placeImages(prepared.map((p) => ({ w: p.w, h: p.h })), view, opts.at);
     // a single image pasted twice in the same view must not land exactly on the first
@@ -1461,7 +1461,7 @@ export class Engine {
     } catch (err) {
       this.placeholders.delete(id);
       this.invalidateMain();
-      if (!opts.quiet) this.toast(`Could not add image: ${(err as Error).message}`, 'error');
+      if (!opts.quiet) this.toast(`Couldn’t add the image: ${(err as Error).message}`, 'error');
       return null;
     }
   }
@@ -1527,7 +1527,7 @@ export class Engine {
   }
   /** Deletes a page for everyone and offers Undo for ten seconds (the page comes back whole, where it was). */
   deletePage(pageId: string) {
-    if (this.nb.pages.length <= 1) { this.toast('A notebook needs at least one page'); return; }
+    if (this.nb.pages.length <= 1) { this.toast('A board needs at least one page'); return; }
     const index = this.nb.pages.findIndex((p) => p.id === pageId);
     const page = this.nb.pages[index];
     if (!page) return;
@@ -1539,7 +1539,7 @@ export class Engine {
         label: 'Undo',
         run: () => {
           if (findPage(this.nb, page.id)) return;
-          if (!this.pageOp({ kind: 'restorePage', page, index })) { this.toast('That page could not be restored', 'error'); return; }
+          if (!this.pageOp({ kind: 'restorePage', page, index })) { this.toast('That page couldn’t be brought back', 'error'); return; }
           if (wasHere) this.gotoPage(page.id);
         },
       },

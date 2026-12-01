@@ -47,6 +47,35 @@ export function forgetBoard(id: string) {
   ls.set(RECENT_KEY, JSON.stringify(loadRecent().filter((r) => r.id !== id)));
 }
 
+export interface DeletedBoard { id: string; t: number; title?: string }
+const DELETED_KEY = 'mathboard.deleted';
+/** the server keeps a deleted board's files this long */
+const DELETED_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Boards deleted that this device knew about and that can still be restored, newest first. */
+export function loadDeleted(): DeletedBoard[] {
+  try {
+    const list = JSON.parse(ls.get(DELETED_KEY) ?? '[]') as DeletedBoard[];
+    if (!Array.isArray(list)) return [];
+    const since = Date.now() - DELETED_KEEP_MS;
+    return list
+      .filter((d) => d && typeof d.id === 'string' && BOARD_ID.test(d.id) && Number(d.t) > since)
+      .map((d) => ({ id: d.id, t: Number(d.t), ...(typeof d.title === 'string' && d.title ? { title: d.title.slice(0, 120) } : {}) }))
+      .slice(0, 20);
+  } catch {
+    return [];
+  }
+}
+
+export function rememberDeleted(id: string, title?: string) {
+  const list = [{ id, t: Date.now(), ...(title ? { title } : {}) }, ...loadDeleted().filter((d) => d.id !== id)].slice(0, 20);
+  ls.set(DELETED_KEY, JSON.stringify(list));
+}
+
+export function forgetDeleted(id: string) {
+  ls.set(DELETED_KEY, JSON.stringify(loadDeleted().filter((d) => d.id !== id)));
+}
+
 /** Copies text to the system clipboard, with a fallback for non-secure origins (e.g. a LAN IP). */
 export async function copyText(text: string): Promise<boolean> {
   try {

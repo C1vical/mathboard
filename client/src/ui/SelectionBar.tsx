@@ -92,7 +92,7 @@ export function SelectionBar() {
 
   const copy = () => {
     const marker = engine.copySelection();
-    if (marker) void copyText(marker).then(() => engine.toast(`Copied — paste with ${MOD}+V`));
+    if (marker) void copyText(marker).then(() => engine.toast(`Copied. Paste with ${MOD}+V.`));
   };
   const cut = () => {
     const marker = engine.copySelection();
@@ -127,7 +127,7 @@ export function SelectionBar() {
         </>
       )}
       {!locked && single?.type === 'image' && (
-        <IconBtn tip={single.crop ? 'Crop (change or reset the crop)' : 'Crop'} onClick={() => engine.beginCrop()}><Crop size={17} /></IconBtn>
+        <IconBtn tip="Crop"  onClick={() => engine.beginCrop()}><Crop size={17} /></IconBtn>
       )}
       {!locked && (
         <>
@@ -138,7 +138,7 @@ export function SelectionBar() {
       )}
       <IconBtn tip="Bring to front" onClick={() => engine.reorderSelection('front')}><BringToFront size={17} /></IconBtn>
       <IconBtn tip="Send to back" onClick={() => engine.reorderSelection('back')}><SendToBack size={17} /></IconBtn>
-      <IconBtn tip={locked ? 'Unlock' : 'Lock (ignore drags, so you can write on top)'} active={locked} onClick={() => engine.toggleLockSelection()}>
+      <IconBtn tip={locked ? 'Unlock' : 'Lock (so it stays put while you write on it)'} active={locked} onClick={() => engine.toggleLockSelection()}>
         {locked ? <LockOpen size={17} /> : <Lock size={17} />}
       </IconBtn>
       <IconBtn tip="Delete (Del)" onClick={() => engine.deleteSelection()}><Trash2 size={17} /></IconBtn>

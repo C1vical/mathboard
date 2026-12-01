@@ -33,7 +33,6 @@ await P.evaluate(() => {
     const pen = ['ballpoint', 'fountain', 'pencil', 'marker', 'highlighter'][i % 5];
     ops.push({ kind: 'add', obj: { id: 's' + i, type: 'stroke', authorId: 'x', createdAt: 1, pen, color: ['ink', '#1971c2', '#e03131', '#ffe033'][i % 4], size: pen === 'highlighter' ? 22 : pen === 'marker' ? 8 : 3, opacity: pen === 'highlighter' ? 0.4 : 1, points: pts, bbox: [0, 0, 0, 0], stab: 30 } });
   }
-  ops.push({ kind: 'add', obj: { id: 'ax', type: 'axes', authorId: 'x', createdAt: 1, x: 300, y: 200, w: 300, h: 300, xMin: -5, xMax: 5, yMin: -5, yMax: 5, xStep: 1, yStep: 1, showNumbers: true, mode: 'xy' } });
   ops.push({ kind: 'add', obj: { id: 'sh', type: 'shape', kind: 'arrow', authorId: 'x', createdAt: 1, points: [100, 100, 420, 180], color: '#2f9e44', size: 5 } });
   ops.push({ kind: 'add', obj: { id: 'tx', type: 'text', authorId: 'x', createdAt: 1, text: 'Hello MathBoard', x: 500, y: 90, fontSize: 32, color: 'ink' } });
   e.commit(ops, { undo: false });

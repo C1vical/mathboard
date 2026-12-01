@@ -28,7 +28,7 @@ export function Dialogs() {
             <button type="button" className="btn danger solid" onClick={() => { engine.clearPage(); close(); }}>Clear page</button>
           </>}
         >
-          <p>Everything on this page is removed for everyone — ink, images and text. You can bring it back with Undo ({MOD}+Z).</p>
+          <p>Removes everything on this page (ink, images and text) for everyone. Undo ({MOD}+Z) brings it back.</p>
         </Dialog>
       );
     case 'clearMine':
@@ -40,7 +40,7 @@ export function Dialogs() {
             <button type="button" className="btn danger solid" onClick={() => { engine.clearMyInk(); close(); }}>Clear my ink</button>
           </>}
         >
-          <p>Only the strokes and shapes you drew are removed. Other people's writing and images stay. You can bring it back with Undo ({MOD}+Z).</p>
+          <p>Removes only the ink and shapes you drew. Everyone else’s work and all images stay. Undo ({MOD}+Z) brings it back.</p>
         </Dialog>
       );
     case 'export':
@@ -85,14 +85,11 @@ function DeleteBoardDialog({ onClose }: { onClose: () => void }) {
         <button type="button" className="btn danger solid" disabled={busy} onClick={() => void run()}>{busy ? 'Deleting…' : 'Delete board'}</button>
       </>}
     >
-      <p>
-        The board is deleted for everyone who has its link: {pages.length === 1 ? 'its page' : `all ${pages.length} pages`}, images and backups.
-        It can no longer be opened.
-      </p>
+      <p>The board and {pages.length === 1 ? 'its page' : `all ${pages.length} pages`} and images are deleted for everyone who has the link.</p>
       {others.length > 0 && (
         <p><strong>{others.join(', ')}</strong> {others.length === 1 ? 'is' : 'are'} on it now and will be sent back to the start page.</p>
       )}
-      <p className="hint">If it was a mistake, the server keeps the board's files for 30 days, so it can still be recovered (see “Deleted boards” in the README).</p>
+      <p className="hint">You can restore it from “Recently deleted” on the start page for 30 days.</p>
       {error && <div className="notice error" role="alert">{error}</div>}
     </Dialog>
   );
@@ -126,29 +123,36 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       if (kind === 'png') await exportPagePng(engine, opts);
       else {
         const r = await exportPdf(engine, opts);
-        if (r.sheets > r.pages) engine.toast(`PDF ready: ${r.pages} page${r.pages === 1 ? '' : 's'} on ${r.sheets} sheets`);
+        if (r.sheets > r.pages) engine.toast(`PDF saved: ${r.pages} page${r.pages === 1 ? '' : 's'} on ${r.sheets} sheets`);
       }
       onClose();
     } catch (err) {
-      engine.toast(`Export failed: ${(err as Error).message}`, 'error');
+      engine.toast(`Export didn’t work: ${(err as Error).message}`, 'error');
       setBusy(false);
     }
   };
   return (
     <Dialog
-      title={kind === 'png' ? 'Export this page as PNG' : 'Export as PDF'} onClose={busy ? undefined : onClose} width={460}
+      title="Export" onClose={busy ? undefined : onClose} width={460}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
         <button type="button" className="btn primary" disabled={busy} onClick={() => void run()}>{busy ? 'Exporting…' : 'Export'}</button>
       </>}
     >
       <div className="export-form">
+        <Section title="Format">
+          <Segmented
+            value={kind} onChange={(exportKind) => engine.ui.set({ exportKind })}
+            options={[{ value: 'pdf', label: 'PDF' }, { value: 'png', label: 'Image (PNG)' }]}
+          />
+          {kind === 'png' && <p className="hint">Saves the page you’re on as a picture.</p>}
+        </Section>
         {kind === 'pdf' && (
           <>
             <Section title="Pages">
               <Segmented
                 value={opts.scope} onChange={(scope) => set({ scope })}
-                options={[{ value: 'page', label: 'This page' }, { value: 'notebook', label: `Whole notebook (${pageCount})` }]}
+                options={[{ value: 'page', label: 'This page' }, { value: 'notebook', label: `All pages (${pageCount})` }]}
               />
             </Section>
             <Section title="Paper">
@@ -158,8 +162,8 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
               />
               <p className="hint">
                 {opts.paper === 'fit'
-                  ? 'Each board page becomes one PDF page, sized to what is on it.'
-                  : 'Content is fitted inside the margins. A page much taller than one sheet continues on more sheets instead of being shrunk.'}
+                  ? 'Each page becomes one PDF page, sized to fit what’s on it.'
+                  : 'Content fits inside the margins. A very tall page continues onto more sheets instead of shrinking.'}
               </p>
             </Section>
           </>
@@ -170,7 +174,7 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
             options={[{ value: 'white', label: 'Plain white' }, { value: 'page', label: 'Grid, lines or dots' }]}
           />
         </Section>
-        {kind === 'pdf' && <p className="hint">Ink is exported as vector outlines, so it stays sharp when the PDF is zoomed in.</p>}
+        {kind === 'pdf' && <p className="hint">Ink stays sharp when you zoom in on the PDF.</p>}
       </div>
     </Dialog>
   );
@@ -187,23 +191,21 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Settings" onClose={() => { saveName(); onClose(); }} width={440} actions={<button type="button" className="btn primary" onClick={() => { saveName(); onClose(); }}>Done</button>}>
       <label className="name-row">
-        <span className="toggle-text">Your name<small>Shown on your chip and next to your cursor. Everyone sees a change straight away.</small></span>
+        <span className="toggle-text">Your name<small>Shown to others next to your cursor and in the top bar.</small></span>
         <input
           className="field" value={name} maxLength={40} aria-label="Your name" autoComplete="name"
           onChange={(e) => setName(e.target.value)} onBlur={saveName}
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }}
         />
       </label>
-      <Toggle label="Draw with finger" hint="For touch-only devices. Off: one finger pans, two fingers zoom, only the pen draws." checked={st.drawWithFinger} onChange={(drawWithFinger) => engine.setSettings({ drawWithFinger })} />
-      <Toggle label="Lock pasted images" hint="Pasted and dropped images cannot be moved by accident. Unlock them with Select." checked={st.autoLockImages} onChange={(autoLockImages) => engine.setSettings({ autoLockImages })} />
-      <Toggle label="Tidy hand-drawn shapes" hint="A hand-drawn line, arrow, triangle, rectangle or circle becomes a clean shape." checked={st.inkToShape} onChange={(inkToShape) => engine.setSettings({ inkToShape })} />
-      <Toggle label="Scribble to erase" hint="A fast back-and-forth scribble over ink erases it instead of drawing." checked={st.scribbleErase} onChange={(scribbleErase) => engine.setSettings({ scribbleErase })} />
-      <Toggle label="Dark mode" hint="Only for you. Black ink shows as white on a dark board. Starts from your system setting." checked={st.dark} onChange={(dark) => engine.setSettings({ dark })} />
+      <Toggle label="Draw with finger" hint="For touch screens without a pen. When off, one finger pans, two fingers zoom and only a pen draws." checked={st.drawWithFinger} onChange={(drawWithFinger) => engine.setSettings({ drawWithFinger })} />
+      <Toggle label="Lock pasted images" hint="New images stay put while you write on them. Unlock one from its selection bar." checked={st.autoLockImages} onChange={(autoLockImages) => engine.setSettings({ autoLockImages })} />
+      <Toggle label="Tidy hand-drawn shapes" hint="Hand-drawn lines, arrows, triangles, rectangles and circles turn into clean shapes." checked={st.inkToShape} onChange={(inkToShape) => engine.setSettings({ inkToShape })} />
+      <Toggle label="Scribble to erase" hint="A quick zigzag over ink erases it instead of drawing." checked={st.scribbleErase} onChange={(scribbleErase) => engine.setSettings({ scribbleErase })} />
       <div className="row">
-        <button type="button" className="btn small" onClick={() => { saveName(); engine.ui.set({ dialog: 'shortcuts' }); }}>Keyboard shortcuts…</button>
         <button
           type="button" className="btn small"
-          onClick={() => { const d = defaultSettings(); engine.setSettings({ favs: d.favs, activeFav: 0 }); engine.toast('Pens reset to the default set'); }}
+          onClick={() => { const d = defaultSettings(); engine.setSettings({ favs: d.favs, activeFav: 0 }); engine.toast('Pens are back to the defaults'); }}
         >
           Reset pens to defaults
         </button>
@@ -217,7 +219,7 @@ function RestoreDialog({ reason }: { reason: 'empty' | 'older' }) {
   const [busy, setBusy] = useState(false);
   return (
     <Dialog
-      title="Restore this board from this device?" width={440}
+      title="Restore this board from your device?" width={440}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={() => engine.declineRestore()}>No, keep the server's copy</button>
         <button type="button" className="btn primary" disabled={busy} onClick={() => { setBusy(true); void engine.restoreFromDevice().finally(() => setBusy(false)); }}>
@@ -227,10 +229,10 @@ function RestoreDialog({ reason }: { reason: 'empty' | 'older' }) {
     >
       <p>
         {reason === 'empty'
-          ? 'The server has no content for this board, but this device has a saved copy. This usually means the server was restarted and lost its files.'
-          : 'This device has a newer copy of this board than the server. This usually means the server was restarted before it finished saving.'}
+          ? 'The server has nothing for this board, but this device has a saved copy. The server probably lost its files when it restarted.'
+          : 'This device has a newer copy of this board than the server. The server probably restarted before it finished saving.'}
       </p>
-      <p>Restoring uploads the copy from this device and makes it the board for everyone.</p>
+      <p>Restoring sends this device’s copy to the server and makes it the board for everyone.</p>
     </Dialog>
   );
 }
@@ -254,15 +256,15 @@ function ImportJsonDialog({ onClose }: { onClose: () => void }) {
   };
   return (
     <Dialog
-      title="Restore from a backup?" onClose={busy ? undefined : onClose} width={440}
+      title="Replace this board with a backup?" onClose={busy ? undefined : onClose} width={440}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="button" className="btn danger solid" disabled={busy} onClick={() => void run()}>{busy ? 'Restoring…' : 'Replace this board'}</button>
+        <button type="button" className="btn danger solid" disabled={busy} onClick={() => void run()}>{busy ? 'Replacing…' : 'Replace board'}</button>
       </>}
     >
       <p>
-        <strong>{file.name}</strong> will replace everything in this board — all pages — for everyone who has it open.
-        Export a backup of the current board first if you might want it back.
+        Everything on this board, on every page, is replaced with <strong>{file.name}</strong> for everyone.
+        To keep what’s here now, save a backup file first (☰ menu).
       </p>
       {error && <div className="notice error" role="alert">{error}</div>}
     </Dialog>
@@ -318,7 +320,7 @@ function PdfDialog({ onClose }: { onClose: () => void }) {
       opened = p;
       setPdf(p);
       setPicked(new Set(Array.from({ length: Math.min(p.numPages, 30) }, (_, i) => i + 1)));
-    }).catch((err: unknown) => { if (alive) setError(`Could not open that PDF: ${(err as Error).message || 'unknown error'}`); });
+    }).catch((err: unknown) => { if (alive) setError(`Can’t open that PDF: ${(err as Error).message || 'unknown error'}`); });
     return () => { alive = false; opened?.destroy(); };
   }, [file]);
 
@@ -331,22 +333,22 @@ function PdfDialog({ onClose }: { onClose: () => void }) {
     setProgress(0);
     try {
       const ok = await importPdfPages(engine, pdf, pages, mode, setProgress);
-      engine.toast(ok === pages.length ? `Imported ${ok} page${ok === 1 ? '' : 's'} as locked images` : `Imported ${ok} of ${pages.length} pages`, ok === pages.length ? 'info' : 'error');
+      engine.toast(ok === pages.length ? `Added ${ok} page${ok === 1 ? '' : 's'} from the PDF` : `Added ${ok} of ${pages.length} pages. The rest couldn’t be read.`, ok === pages.length ? 'info' : 'error');
       if (mode === 'stack' && ok) engine.fitContent();
       onClose();
     } catch (err) {
-      setError(`Import failed: ${(err as Error).message}`);
+      setError(`Import didn’t work: ${(err as Error).message}`);
       setProgress(null);
     }
   };
 
   return (
     <Dialog
-      title={`Import PDF — ${file.name}`} onClose={busy ? undefined : onClose} width={620}
+      title={`Add pages from ${file.name}`} onClose={busy ? undefined : onClose} width={620}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
         <button type="button" className="btn primary" disabled={busy || !pdf || !pages.length} onClick={() => void run()}>
-          {busy ? `Importing ${progress} / ${pages.length}…` : `Import ${pages.length} page${pages.length === 1 ? '' : 's'}`}
+          {busy ? `Adding ${progress} of ${pages.length}…` : `Add ${pages.length} page${pages.length === 1 ? '' : 's'}`}
         </button>
       </>}
     >
@@ -355,7 +357,7 @@ function PdfDialog({ onClose }: { onClose: () => void }) {
       {pdf && (
         <>
           <div className="pdf-tools">
-            <span>{pdf.numPages} page{pdf.numPages === 1 ? '' : 's'} — click to choose</span>
+            <span>{pdf.numPages} page{pdf.numPages === 1 ? '' : 's'}. Click to choose.</span>
             <span className="grow" />
             <button type="button" className="btn small" disabled={busy} onClick={() => setPicked(new Set(Array.from({ length: pdf.numPages }, (_, i) => i + 1)))}>All</button>
             <button type="button" className="btn small" disabled={busy} onClick={() => setPicked(new Set())}>None</button>
@@ -370,11 +372,11 @@ function PdfDialog({ onClose }: { onClose: () => void }) {
           </div>
           <Segmented
             value={mode}
-            options={[{ value: 'stack', label: 'Stack on this page' }, { value: 'pages', label: 'One board page each' }]}
+            options={[{ value: 'stack', label: 'All on this page' }, { value: 'pages', label: 'A new page for each' }]}
             onChange={(m) => { if (!busy) setMode(m); }}
           />
           {busy && <div className="progress"><div style={{ width: `${(100 * (progress ?? 0)) / Math.max(1, pages.length)}%` }} /></div>}
-          <p className="hint">Each page is rendered at 2× and inserted as a locked image, so you can write straight on top of it.</p>
+          <p className="hint">Pages are added as locked images, so you can write straight on top of them.</p>
         </>
       )}
     </Dialog>

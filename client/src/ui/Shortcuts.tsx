@@ -9,7 +9,7 @@ const FIXED: [string[], string][] = [
   [['Arrows'], 'Nudge the selection (Shift: bigger steps)'],
   [[MOD, 'Z'], 'Undo'],
   [[MOD, 'Shift', 'Z'], `Redo (also ${MOD}+Y)`],
-  [[MOD, 'C / X / V'], 'Copy / cut / paste (paste also takes screenshots)'],
+  [[MOD, 'C / X / V'], 'Copy, cut, paste (also pastes screenshots)'],
   [[MOD, 'D'], 'Duplicate'],
   [[MOD, 'A'], 'Select everything that is not locked'],
   [[MOD, '0'], 'Zoom to 100%'],
@@ -18,7 +18,7 @@ const FIXED: [string[], string][] = [
   [[MOD, 'wheel'], 'Zoom toward the pointer'],
   [['Shift'], 'While drawing shapes: 15° lines, squares, circles'],
   [['PageUp', 'PageDown'], 'Previous / next page'],
-  [['Esc'], 'Cancel, deselect, leave focus mode'],
+  [['Esc'], 'Cancel, deselect or leave focus mode'],
 ];
 
 /** The shortcut list. The letter shortcuts can be changed here: click one, then press the new key. */
@@ -43,13 +43,13 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         return;
       }
       const k = keyOf(ev);
-      if (!k || ev.ctrlKey || ev.metaKey || ev.altKey) { setNote('Use a single key without Ctrl, Alt or ⌘.'); return; }
-      if (isReservedKey(k)) { setNote('1–9 always pick pens. Choose another key.'); return; }
+      if (!k || ev.ctrlKey || ev.metaKey || ev.altKey) { setNote('Use a single key, without Ctrl, Alt or ⌘.'); return; }
+      if (isReservedKey(k)) { setNote('1–9 always pick pens. Choose a different key.'); return; }
       const cur = engine.settings.keys;
       const other = KEY_ACTIONS.find((a) => a.id !== listening && cur[a.id] === k);
       // a key already in use moves over; the other action gets this one's old key
       engine.setSettings((s) => ({ keys: { ...s.keys, [listening]: k, ...(other ? { [other.id]: s.keys[listening] } : {}) } }));
-      setNote(other ? `${keyLabel(k)} was used for “${other.label}”; that now has ${keyLabel(cur[listening])}.` : null);
+      setNote(other ? `${keyLabel(k)} was used for “${other.label}”, which now has ${keyLabel(cur[listening])}.` : null);
       setListening(null);
     };
     window.addEventListener('keydown', down, true);
@@ -67,7 +67,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         <button type="button" className="btn primary" onClick={onClose}>Done</button>
       </>}
     >
-      <p className="hint">Click a key to change it, then press the new key. Backspace clears it, Esc cancels. Saved in this browser.</p>
+      <p className="hint">To change a shortcut, click it and press the new key. Backspace removes it; Esc cancels. Changes are saved in this browser.</p>
       <table className="shortcuts">
         <tbody>
           {KEY_ACTIONS.map((a) => (
@@ -93,7 +93,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
           ))}
         </tbody>
       </table>
-      <p className="hint">Pen: the eraser end erases; hold the side button and drag to select. Touch: two-finger tap undoes, three-finger tap redoes.</p>
+      <p className="hint">With a pen, the eraser end erases and dragging with the side button held selects. On touch screens, tap with two fingers to undo and three to redo.</p>
     </Dialog>
   );
 }

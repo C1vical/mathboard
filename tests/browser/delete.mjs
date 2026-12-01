@@ -95,7 +95,7 @@ await step('delete from the top bar: confirm, the other teacher is sent to the s
 
 await step('an old link to a deleted board says so and creates nothing', async () => {
   await B.goto(`${BASE}/b/${board1}`);
-  await B.waitForSelector('.landing .notice:has-text("was deleted, so it can no longer be opened")');
+  await B.waitForSelector('.landing .notice:has-text("was deleted. You can restore it")');
   expect(!(await cachedIds(B)).includes(board1), 'no device copy');
 });
 
@@ -110,7 +110,8 @@ await step('delete from the start page: trash button, confirm, the row disappear
   await shot(A, 'del-landing-dialog');
   await A.click('.dialog .btn.danger:has-text("Delete board")');
   await A.waitForSelector(`.landing .notice:has-text("Board ${board2} was deleted.")`);
-  expect((await A.$$(`.recent-row:has-text("${board2}")`)).length === 0, 'row gone');
+  expect((await A.$$(`.recent:not(.deleted) .recent-row:has-text("${board2}")`)).length === 0, 'row gone');
+  expect((await A.$$(`details.deleted .recent-row:has-text("${board2}")`)).length === 1, 'listed under Recently deleted');
   await B.waitForSelector(`.landing .notice:has-text("was deleted by Ann")`);
   await shot(A, 'del-landing-after');
 });

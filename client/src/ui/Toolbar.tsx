@@ -141,7 +141,7 @@ function PenPopover({ index, anchor, onClose }: { index: number; anchor: HTMLEle
         <Slider value={fav.stab} min={0} max={100} step={1} onChange={(stab) => update({ stab })} label={`${fav.stab}`} />
       </Section>
       <div className="pop-actions">
-        <span className="hint grow">Drag pens in the toolbar to reorder them.</span>
+        <span className="hint grow">Drag pens in the toolbar to reorder.</span>
         <button type="button" className="btn small danger" onClick={remove} disabled={settings.favs.length <= 1}><Trash2 size={15} /> Delete pen</button>
       </div>
     </Popover>
@@ -153,7 +153,9 @@ const SHAPE_ICONS: Partial<Record<ShapeTool, ReactNode>> = {
   ellipse: <Circle size={20} />, triangle: <Triangle size={20} />, rightTriangle: <TriangleRight size={20} />,
 };
 
-function ToolPopovers({ anchors, close }: { anchors: Record<string, HTMLElement | null>; close: () => void }) {
+function ToolPopovers({ anchors, close, onInsertImage, onImportPdf }: {
+  anchors: Record<string, HTMLElement | null>; close: () => void; onInsertImage: () => void; onImportPdf: () => void;
+}) {
   const engine = useEngine();
   const popover = useUI((s) => s.popover);
   const st = useUI((s) => s.settings);
@@ -172,7 +174,7 @@ function ToolPopovers({ anchors, close }: { anchors: Record<string, HTMLElement 
           <Section title="Eraser">
             <Segmented
               value={st.eraser.mode}
-              options={[{ value: 'stroke', label: 'Whole stroke', tip: 'Touching a stroke deletes all of it' }, { value: 'partial', label: 'Partial', tip: 'Erases only what is under the circle' }]}
+              options={[{ value: 'stroke', label: 'Whole stroke', tip: 'Erases a whole stroke at a touch' }, { value: 'partial', label: 'Partial', tip: 'Erases only what is under the eraser' }]}
               onChange={(mode) => engine.setSettings((s) => ({ eraser: { ...s.eraser, mode } }))}
             />
           </Section>
@@ -185,7 +187,7 @@ function ToolPopovers({ anchors, close }: { anchors: Record<string, HTMLElement 
               ))}
             </div>
           </Section>
-          <Toggle label="Scribble to erase" hint="A fast zigzag with a pen erases the ink under it" checked={st.scribbleErase} onChange={(scribbleErase) => engine.setSettings({ scribbleErase })} />
+          <Toggle label="Scribble to erase" hint="A quick zigzag erases the ink under it" checked={st.scribbleErase} onChange={(scribbleErase) => engine.setSettings({ scribbleErase })} />
           <div className="pop-actions column">
             <button type="button" className="btn small" onClick={() => engine.ui.set({ dialog: 'clearMine', popover: null })}>Clear my ink on this page…</button>
             <button type="button" className="btn small danger" onClick={() => engine.ui.set({ dialog: 'clearPage', popover: null })}>Clear page…</button>
@@ -202,7 +204,7 @@ function ToolPopovers({ anchors, close }: { anchors: Record<string, HTMLElement 
               onChange={(mode) => engine.setSettings({ select: { mode } })}
             />
           </Section>
-          <p className="hint">Tap an object to select it, Shift-click to add more. Locked images are selected with a plain tap.</p>
+          <p className="hint">Tap something to select it; Shift-click to add more. Locked images can only be selected with a tap.</p>
         </Popover>
       );
     case 'shape':
@@ -241,6 +243,16 @@ function ToolPopovers({ anchors, close }: { anchors: Record<string, HTMLElement 
           </p>
         </Popover>
       );
+    case 'insert':
+      return (
+        <Popover anchor={anchor} onClose={close} width={250}>
+          <div className="menu">
+            <button type="button" className="menu-item" onClick={() => { close(); onInsertImage(); }}><ImagePlus size={17} />Image…</button>
+            <button type="button" className="menu-item" onClick={() => { close(); onImportPdf(); }}><FileUp size={17} />Pages from a PDF…</button>
+          </div>
+          <p className="hint pop-foot">You can also paste images with {MOD}+V or drop them onto the board.</p>
+        </Popover>
+      );
     case 'laser':
       return (
         <Popover anchor={anchor} onClose={close} width={220}>
@@ -260,7 +272,7 @@ function ToolPopovers({ anchors, close }: { anchors: Record<string, HTMLElement 
             </div>
           </Section>
           <Section title="Colour"><Swatches colors={PEN_COLORS} value={st.text.color} onPick={(color) => engine.setSettings((s) => ({ text: { ...s.text, color } }))} dark={dark} /></Section>
-          <p className="hint">Tap the board to place a text box. Double-tap a text box to edit it.</p>
+          <p className="hint">Tap the board to add text. Double-tap text to edit it.</p>
         </Popover>
       );
   }
@@ -328,7 +340,7 @@ export function Toolbar({ onInsertImage, onImportPdf }: { onInsertImage: () => v
           <button
             key={f.id} type="button" ref={anchor(`fav:${i}`)} draggable
             className={`fav ${tool === 'pen' && settings.activeFav === i ? 'active' : ''}`}
-            data-tip={`${PEN_NAMES[f.pen]} ${f.size}px${i < 9 ? ` (${i + 1})` : ''} — tap again for settings`}
+            data-tip={`${PEN_NAMES[f.pen]} ${f.size}px${i < 9 ? ` (${i + 1})` : ''}. Tap again to change it.`}
             aria-label={`Pen ${i + 1}: ${PEN_NAMES[f.pen]}`}
             onClick={() => pickFav(i)}
             onDragStart={(e) => { dragFrom.current = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); }}
@@ -353,10 +365,14 @@ export function Toolbar({ onInsertImage, onImportPdf }: { onInsertImage: () => v
         <IconBtn tip={`Laser pointer${key('laser')}`} active={laserOn} onClick={() => pick('laser')} btnRef={anchor('laser')}><Zap size={20} /></IconBtn>
       </div>
       <div className="tool-group">
-        <IconBtn tip={`Insert an image (or paste with ${MOD}+V)`} onClick={() => { close(); onInsertImage(); }}><ImagePlus size={20} /></IconBtn>
-        <IconBtn tip="Import PDF" onClick={() => { close(); onImportPdf(); }}><FileUp size={20} /></IconBtn>
+        <IconBtn
+          tip="Insert an image or PDF" active={popover === 'insert'} btnRef={anchor('insert')}
+          onClick={() => { engine.ui.set({ popover: popover === 'insert' ? null : 'insert' }); force((n) => n + 1); }}
+        >
+          <ImagePlus size={20} />
+        </IconBtn>
       </div>
-      <ToolPopovers anchors={anchors.current} close={close} />
+      <ToolPopovers anchors={anchors.current} close={close} onInsertImage={onInsertImage} onImportPdf={onImportPdf} />
     </div>
   );
 }

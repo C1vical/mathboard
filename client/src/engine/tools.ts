@@ -1138,7 +1138,7 @@ export class Input {
     }
     const text = dt.getData('text/plain');
     // board objects copied here, in another tab or on another board
-    if (text.startsWith(CLIP_PREFIX)) { void e.pasteBoardText(text).catch((err) => e.toast(`Paste failed: ${(err as Error).message}`, 'error')); return; }
+    if (text.startsWith(CLIP_PREFIX)) { void e.pasteBoardText(text).catch((err) => e.toast(`Paste didn’t work: ${(err as Error).message}`, 'error')); return; }
     // every image on the clipboard, not only the first
     if (files.length) { void e.insertImages(files); return; }
     if (text.trim()) e.insertTextAtCenter(text);
@@ -1152,7 +1152,7 @@ export class Input {
   private onDrop = (ev: DragEvent) => {
     ev.preventDefault();
     const files = Array.from(ev.dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
-    if (!files.length) { this.e.toast('Drop an image file (PNG, JPEG, GIF or WebP)'); return; }
+    if (!files.length) { this.e.toast('Only images can be dropped here (PNG, JPEG, GIF or WebP)'); return; }
     // the images land where they were dropped
     const p = this.pt(ev);
     void this.e.insertImages(files, { at: { x: p.x, y: p.y } });

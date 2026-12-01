@@ -104,7 +104,7 @@ function hasTransparency(ctx: CanvasRenderingContext2D, w: number, h: number): b
 export async function prepareImage(file: Blob): Promise<PreparedImage> {
   const drawable = await decode(file);
   const nat = drawableSize(drawable);
-  if (!nat.w || !nat.h) throw new Error('Could not read that image');
+  if (!nat.w || !nat.h) throw new Error('it isn’t a readable image');
   const target = downscaleSize(nat.w, nat.h);
   if (!target.scaled && PASSTHROUGH.has(file.type)) return { blob: file, w: nat.w, h: nat.h, drawable };
 
@@ -135,7 +135,7 @@ export async function uploadImage(notebookId: string, blob: Blob, passcode: stri
     res = await post();
   }
   if (!res.ok) {
-    let msg = `Upload failed (${res.status})`;
+    let msg = `the upload didn’t work (${res.status})`;
     try { msg = ((await res.json()) as { error?: string }).error || msg; } catch { /* keep default */ }
     throw new Error(msg);
   }
